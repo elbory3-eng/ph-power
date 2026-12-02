@@ -13,7 +13,6 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="icon-192.png">
-</head>
 <style>
   /* Tema neón: negro + lima + violeta (siempre oscuro para que resalten los colores) */
   :root {
@@ -545,6 +544,8 @@
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 </style>
+</head>
+<body>
 
 <div id="app"></div>
 <div id="timer">
@@ -611,6 +612,7 @@
   var LASTDAY_KEY = "phpower-lastday-v1";
   var CARDIO_KEY = "phpower-cardio-v1";
   var CLOUD_KEY = "phpower-cloud-v1";
+  var COACH_CLIENTS_KEY = "phpower-coach-clients-v1";
 
   var SEED_LOG = {
     "Press de banca con barra": { "sessions": [
@@ -689,25 +691,16 @@
   }
 
   var routine = loadRoutine();
-  var log = loadJSON(STORE_KEY, null);
-  if (!log || Object.keys(log).length === 0) {
-    log = JSON.parse(JSON.stringify(SEED_LOG));
-    save(STORE_KEY, log);
-  }
-  var cardioLog = loadJSON(CARDIO_KEY, null);
-  if (!cardioLog || !cardioLog.length) {
-    cardioLog = JSON.parse(JSON.stringify(SEED_CARDIO));
-    save(CARDIO_KEY, cardioLog);
-  }
+  var log = loadJSON(STORE_KEY, {});
+  if (!log || typeof log !== "object") log = {};
+  var cardioLog = loadJSON(CARDIO_KEY, []);
+  if (!Array.isArray(cardioLog)) cardioLog = [];
   var WEIGHT_KEY = "phpower-peso-v1";
   var weightLog = loadJSON(WEIGHT_KEY, { entries: [], goal: null });
   if (!weightLog || !weightLog.entries) weightLog = { entries: [], goal: null };
   var draft = loadJSON(DRAFT_KEY, {});
-  var notes = loadJSON(NOTES_KEY, {
-    "Curl con barra": "No pude con 60 poca energía hoy ",
-    "Press inclinado con mancuernas": "Agotado "
-  });
-  var lastDay = loadJSON(LASTDAY_KEY, { dayId: "d2", date: "2026-09-17" });
+  var notes = loadJSON(NOTES_KEY, {});
+  var lastDay = loadJSON(LASTDAY_KEY, null);
   var DEFAULT_GIST_ID = "be6d5784184e547185fabd51ced2e98d";
   var cloudConf = loadJSON(CLOUD_KEY, { token: "", gistId: DEFAULT_GIST_ID });
   if (!cloudConf.gistId) cloudConf.gistId = DEFAULT_GIST_ID;
@@ -2002,6 +1995,7 @@
       weightLog: weightLog,
       notes: notes,
       lastDay: lastDay,
+      coachClients: loadJSON(COACH_CLIENTS_KEY, []),
       exportedAt: new Date().toISOString()
     };
   }
@@ -2070,6 +2064,7 @@
         if (content.weightLog) { weightLog = content.weightLog; save(WEIGHT_KEY, weightLog); }
         if (content.notes) notes = content.notes;
         if (content.lastDay) lastDay = content.lastDay;
+        if (Array.isArray(content.coachClients)) save(COACH_CLIENTS_KEY, content.coachClients);
         saveRoutine();
         save(STORE_KEY, log);
         save(CARDIO_KEY, cardioLog);
@@ -2137,9 +2132,10 @@
       '</div>';
 
     html += '<div class="section-label">Respaldo Manual</div>';
-    html += '<button class="btn-outline" id="export-btn">⬇ Exportar datos (JSON)</button>';
-    html += '<label class="file-label"><span class="btn-outline" style="display:block;">⬆ Importar datos (JSON)</span>' +
+    html += '<button class="btn-outline" id="export-btn">⬇ Exportar datos y clientes (JSON)</button>';
+    html += '<label class="file-label"><span class="btn-outline" style="display:block;">⬆ Importar datos y clientes (JSON)</span>' +
       '<input type="file" id="import-file" accept="application/json"></label>';
+    html += '<button class="btn-outline" id="load-demo-btn">🧪 Cargar datos demo de ejemplo</button>';
 
     html += '</main>';
     app.innerHTML = html;
@@ -2270,6 +2266,7 @@
           if (data.weightLog) { weightLog = data.weightLog; save(WEIGHT_KEY, weightLog); }
           if (data.notes) notes = data.notes;
           if (data.lastDay) lastDay = data.lastDay;
+          if (Array.isArray(data.coachClients)) save(COACH_CLIENTS_KEY, data.coachClients);
           saveRoutine();
           save(STORE_KEY, log);
           save(CARDIO_KEY, cardioLog);
@@ -2284,6 +2281,23 @@
       };
       reader.readAsText(file);
     });
+
+    var demoBtn = document.getElementById("load-demo-btn");
+    if (demoBtn) {
+      demoBtn.addEventListener("click", function () {
+        var hasData = Object.keys(log).length > 0 || cardioLog.length > 0;
+        if (hasData && !confirm("¿Reemplazar tu historial actual con los datos de ejemplo?")) return;
+        log = JSON.parse(JSON.stringify(SEED_LOG));
+        cardioLog = JSON.parse(JSON.stringify(SEED_CARDIO));
+        lastDay = { dayId: "d2", date: "2026-09-17" };
+        save(STORE_KEY, log);
+        save(CARDIO_KEY, cardioLog);
+        save(LASTDAY_KEY, lastDay);
+        suggestedId = suggestedDayId();
+        toast("Datos demo cargados");
+        renderSettings();
+      });
+    }
 
     var installBtn = document.getElementById("install-btn");
     if (installBtn && deferredInstallPrompt) {
@@ -2348,3 +2362,5 @@
   render();
 })();
 </script>
+</body>
+</html>
